@@ -97,21 +97,23 @@ async function resizePdf(files, o, say) {
   const target = +o.kb * 1024;
   if (!(target >= 20480)) throw new Error('Target size kam se kam 20 KB rakhiye.');
   const isPdf = f => /\.pdf$/i.test(f.name);
-  if (files.length === 1 && isPdf(files[0]) && files[0].size <= target) {
+  if (!o.order && files.length === 1 && isPdf(files[0]) && files[0].size <= target) {
     download(files[0], files[0].name);
     return 'Ye file pehle se hi ' + kb(files[0].size) + ' ki hai, isliye bina badle di gayi hai.';
   }
-  const sources = [];
-  for (const f of files) {
+  let sources = [];
+  const byKey = {};
+  for (const [fi, f] of files.entries()) {
     if (isPdf(f)) {
       const pdf = await openPdfJs(f);
-      for (let n = 1; n <= pdf.numPages; n++) sources.push(async s => renderPage(pdf, n, 2 * s));
+      for (let n = 1; n <= pdf.numPages; n++) sources.push(byKey[fi + ':' + n] = async s => renderPage(pdf, n, 2 * s));
     } else {
       const img = await loadImage(f);
       const fit = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
-      sources.push(async s => ({ canvas: imageCanvas(img, fit * s), w: img.naturalWidth * fit * 0.75, h: img.naturalHeight * fit * 0.75 }));
+      sources.push(byKey[fi + ':1'] = async s => ({ canvas: imageCanvas(img, fit * s), w: img.naturalWidth * fit * 0.75, h: img.naturalHeight * fit * 0.75 }));
     }
   }
+  if (o.order) sources = o.order.map(k => byKey[k]);
   const steps = [[1, .85], [1, .7], [.85, .65], [.75, .55], [.6, .5], [.5, .45], [.4, .4], [.3, .35], [.22, .3], [.16, .25]];
   for (let i = 0; i < steps.length; i++) {
     const [scale, q] = steps[i];
@@ -183,7 +185,8 @@ async function wordToPdf([f], o, say) {
   try {
     await docx.renderAsync(f, box, null, { inWrapper: false, breakPages: true });
     await document.fonts.ready;
-    const sections = [...box.querySelectorAll('section.docx')];
+    let sections = [...box.querySelectorAll('section.docx')];
+    if (o.order) sections = o.order.map(i => sections[i]);
     const doc = await PDFDocument.create();
     for (const [i, s] of sections.entries()) {
       say(`Section ${i + 1}/${sections.length}...`);
@@ -198,7 +201,7 @@ async function excelToPdf([f], o, say) {
   const wb = XLSX.read(await bytes(f), { type: 'array', cellDates: true });
   const [pw, ph] = o.orient === 'landscape' ? [A4[1], A4[0]] : A4;
   const doc = await PDFDocument.create();
-  for (const name of wb.SheetNames) {
+  for (const name of o.order || wb.SheetNames) {
     if (!wb.Sheets[name]['!ref']) continue;
     say(`Sheet: ${name}`);
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: '' });
@@ -331,44 +334,145 @@ function dropzone(tool, onFiles) {
   return d;
 }
 
+const DELETED = 'File Deleted from Website';
+
+/* mouse se pakad kar serial badalna */
+let dragged = null;
+function makeDraggable(el, handle, done) {
+  handle.draggable = true;
+  handle.addEventListener('dragstart', e => { dragged = el; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.setDragImage(el, 20, 20); el.classList.add('moving'); });
+  handle.addEventListener('dragend', () => { dragged = null; el.classList.remove('moving'); done(); });
+  el.addEventListener('dragover', e => {
+    if (!dragged || dragged.parentNode !== el.parentNode) return;
+    e.preventDefault();
+    if (dragged === el) return;
+    const all = [...el.parentNode.children];
+    el.parentNode.insertBefore(dragged, all.indexOf(dragged) < all.indexOf(el) ? el.nextSibling : el);
+  });
+  el.addEventListener('drop', e => { if (dragged) e.preventDefault(); });
+}
+
+const small = (img, w, h) => imageCanvas(img, Math.min(1, 240 / Math.max(w, h)));
+
+/* har file ke preview: image = 1, PDF = har page, Word = har section, Excel = har sheet */
+async function previews(tool, f, add) {
+  if (/^image\//.test(f.type)) {
+    const img = await loadImage(f);
+    add(1, f.name, small(img, img.naturalWidth, img.naturalHeight));
+  } else if (/\.pdf$/i.test(f.name)) {
+    const pdf = await openPdfJs(f);
+    for (let n = 1; n <= pdf.numPages; n++) if (!add(n, 'Page ' + n, (await renderPage(pdf, n, 0.35)).canvas)) return;
+  } else if (tool === TOOLS['word-to-pdf']) {
+    const box = offscreen();
+    try {
+      await docx.renderAsync(f, box, null, { inWrapper: false, breakPages: true });
+      for (const [i, s] of [...box.querySelectorAll('section.docx')].entries())
+        add(i, 'Section ' + (i + 1), await html2canvas(s, { scale: 200 / s.offsetWidth, height: Math.min(s.offsetHeight, s.offsetWidth * 1.42), backgroundColor: '#fff', logging: false }));
+    } finally { box.remove(); }
+  } else {
+    const wb = XLSX.read(await bytes(f), { type: 'array', cellDates: true });
+    for (const name of wb.SheetNames) {
+      if (!wb.Sheets[name]['!ref']) continue;
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: '' });
+      const t = document.createElement('table');
+      rows.slice(0, 8).forEach(r => { const tr = t.insertRow(); r.slice(0, 4).forEach(v => tr.insertCell().textContent = v); });
+      add(name, name, t);
+    }
+  }
+}
+
+/* badle hue page-kram se nayi PDF */
+async function buildPdf(files, items) {
+  const out = await PDFDocument.create(), src = new Map();
+  for (const it of items) {
+    if (!src.has(it.f)) src.set(it.f, await PDFDocument.load(await bytes(it.f)));
+    const [page] = await out.copyPages(src.get(it.f), [it.n - 1]);
+    out.addPage(page);
+  }
+  return new File([await out.save()], files[0].name, { type: 'application/pdf' });
+}
+
 function toolPage(tool) {
-  let files = [], busy = false;
-  app.innerHTML = `<h1>${tool.title}</h1><p class="sub">${tool.desc}</p><div id="zone"></div><ul class="files"></ul><form class="opts">${tool.opts || ''}</form><button class="btn" id="go" disabled>${tool.title} &darr;</button><div class="msg" role="status"></div>`;
-  const list = $('.files'), go = $('#go'), msg = $('.msg'), form = $('.opts');
+  const id = Object.keys(TOOLS).find(k => TOOLS[k] === tool);
+  let files = [], items = [], all = [], busy = false, loading = 0, queue = Promise.resolve();
+  app.innerHTML = `<h1>${tool.title}</h1><p class="sub">${tool.desc}</p><div id="zone"></div><ul class="files"></ul><p class="hint" hidden>Serial badalne ke liye preview ko mouse se drag karein (mobile par &lsaquo; &rsaquo; dabayein)</p><div class="thumbs"></div><form class="opts">${tool.opts || ''}</form><button class="btn" id="go" disabled>${tool.title} &darr;</button><div class="msg" role="status"></div>`;
+  const list = $('.files'), grid = $('.thumbs'), hint = $('.hint'), go = $('#go'), msg = $('.msg'), form = $('.opts');
   const say = (t, err) => { msg.textContent = t; msg.className = 'msg' + (err ? ' err' : ''); };
-  const draw = () => {
+  const ready = () => { go.disabled = busy || loading > 0 || !items.length; hint.hidden = items.length < 2; };
+  const number = () => [...grid.children].forEach((el, i) => $('b', el).textContent = i + 1);
+  const reorder = () => { items = [...grid.children].map(el => el.item); number(); ready(); };
+  const drawFiles = () => {
     list.innerHTML = '';
-    files.forEach((f, i) => {
+    files.forEach(f => {
       const li = document.createElement('li');
-      li.innerHTML = `<span></span><small>${kb(f.size)}</small>` + (tool.multi ? '<button data-a="up" title="Upar">&uarr;</button><button data-a="down" title="Neeche">&darr;</button>' : '') + '<button data-a="x" title="Hatayein">&times;</button>';
+      li.innerHTML = `<span></span><small>${kb(f.size)}</small><button type="button" title="Hatayein">&times;</button>`;
       $('span', li).textContent = f.name;
-      li.onclick = e => {
-        const a = e.target.dataset.a; if (!a || busy) return;
-        const [item] = files.splice(i, 1);
-        if (a !== 'x') files.splice(Math.max(0, i + (a === 'up' ? -1 : 1)), 0, item);
-        draw();
+      $('button', li).onclick = () => {
+        if (busy) return;
+        files = files.filter(x => x !== f); all = all.filter(x => x.f !== f);
+        [...grid.children].forEach(el => el.item.f === f && el.remove());
+        drawFiles(); reorder();
       };
       list.appendChild(li);
     });
-    go.disabled = !files.length;
   };
+  const addItem = (f, n, label, pic) => {
+    if (!files.includes(f)) return false;
+    const item = { f, n }, el = document.createElement('div');
+    el.className = 'thumb'; el.item = item;
+    el.innerHTML = '<b></b><button type="button" class="del" title="Hatayein">&times;</button><div class="pic"></div><small></small><span><button type="button" data-d="-1">&lsaquo;</button><button type="button" data-d="1">&rsaquo;</button></span>';
+    if (pic) $('.pic', el).appendChild(pic); else $('.pic', el).textContent = 'Preview nahi bana';
+    $('small', el).textContent = label;
+    el.onclick = e => {
+      if (busy) return;
+      if (e.target.className === 'del') { el.remove(); return reorder(); }
+      const d = e.target.dataset.d, other = d === '-1' ? el.previousSibling : el.nextSibling;
+      if (d && other) { grid.insertBefore(el, d === '-1' ? other : other.nextSibling); reorder(); }
+    };
+    makeDraggable(el, el, reorder);
+    grid.appendChild(el); items.push(item); all.push(item); number(); ready();
+    return true;
+  };
+  const load = f => {
+    loading++; ready();
+    queue = queue.then(async () => {
+      try { await previews(tool, f, (n, label, pic) => addItem(f, n, label, pic)); }
+      catch (e) { console.error(e); }
+      if (files.includes(f) && !all.some(x => x.f === f)) addItem(f, null, f.name);
+      loading--; ready();
+    });
+  };
+  const clear = () => { files = []; items = []; all = []; grid.innerHTML = ''; drawFiles(); ready(); };
   $('#zone').appendChild(dropzone(tool, (got, total) => {
-    if (busy) return;
-    files = tool.multi ? files.concat(got) : got.length ? [got[0]] : files;
+    if (busy || !total) return;
     say(got.length < total ? 'Kuch files is tool mein nahi chalti, unhe chhod diya gaya.' : '', got.length < total);
-    draw();
+    if (!got.length) return;
+    if (!tool.multi) { clear(); got = [got[0]]; }
+    files = files.concat(got); drawFiles(); got.forEach(load);
   }));
   form.onsubmit = e => e.preventDefault();
   go.onclick = async () => {
-    busy = true; go.disabled = true; say('Kaam ho raha hai...');
+    busy = true; ready(); say('Kaam ho raha hai...');
     try {
-      const note = await tool.run(files, Object.fromEntries(new FormData(form)), say);
-      say('Ho gaya! Download shuru ho gaya hai.' + (typeof note === 'string' ? '\n' + note : ''));
+      const o = Object.fromEntries(new FormData(form));
+      const key = x => files.indexOf(x.f) + ':' + x.n;
+      /* file ke order me sab page = koi badlav nahi */
+      const natural = files.flatMap(f => all.filter(x => x.f === f)).map(key).join();
+      const changed = items.map(key).join() !== natural;
+      let input = files, note;
+      if (IMG === tool.accept) input = items.map(x => x.f);
+      else if (changed && id === 'pdf-resize') o.order = items.map(key);
+      else if (changed && (id === 'word-to-pdf' || id === 'excel-to-pdf')) o.order = items.map(x => x.n);
+      else if (changed) input = [await buildPdf(files, items)];
+      if (changed && id === 'merge-pdf') download(input[0], 'merged.pdf');
+      else note = await tool.run(input, o, say);
+      clear();
+      say('Ho gaya! Download shuru ho gaya hai.\n' + DELETED + (typeof note === 'string' ? '\n' + note : ''));
     } catch (e) {
       console.error(e);
       say(/encrypt|password/i.test(e.message + e.name) ? 'Ye PDF password se protected hai.' : 'Error: ' + e.message, true);
     }
-    busy = false; go.disabled = !files.length;
+    busy = false; ready();
   };
 }
 

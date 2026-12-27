@@ -9,7 +9,7 @@ function editorPage(tool) {
   $('#zone').appendChild(dropzone(tool, async ([f]) => {
     if (!f) return say('PDF file chuniye.', true);
     say('PDF khul rahi hai...');
-    try { await open(f); $('#zone').hidden = true; say('Tool chuniye, phir page par click ya drag kijiye.'); }
+    try { await open(f); $('#zone').hidden = true; say('Tool chuniye, phir page par click ya drag kijiye. Serial badalne ke liye "Page" wali patti ko drag karein.'); }
     catch (e) { console.error(e); say(e.name === 'PasswordException' || /encrypt/i.test(e.message) ? 'Ye PDF password se protected hai.' : 'Error: ' + e.message, true); }
   }));
 
@@ -59,13 +59,17 @@ function editorPage(tool) {
       const r = await renderPage(pdf, n, 1.5);
       const wrap = document.createElement('div');
       wrap.className = 'page';
-      wrap.innerHTML = `<div class="pagebar"><span>Page ${n}</span><span><button data-a="rot">Ghumayein</button><button data-a="del">Delete</button></span></div>`;
+      wrap.innerHTML = `<div class="pagebar"><span>Page ${n}</span><span><button data-a="up" title="Upar">&uarr;</button><button data-a="down" title="Neeche">&darr;</button><button data-a="rot">Ghumayein</button><button data-a="del">Delete</button></span></div>`;
       const view = newCanvas(r.canvas.width, r.canvas.height);
       wrap.appendChild(view); ed.appendChild(wrap);
       const p = { back: r.canvas, view, k: r.canvas.width / r.w, w: r.w, h: r.h, items: [], temp: null, rot: 0, del: false };
       pages.push(p); redraw(p);
+      wrap.pageData = p;
+      makeDraggable(wrap, $('.pagebar', wrap), () => {});
 
       $('.pagebar', wrap).onclick = e => {
+        if (e.target.dataset.a === 'up' && wrap.previousElementSibling.classList.contains('page')) wrap.parentNode.insertBefore(wrap, wrap.previousElementSibling);
+        if (e.target.dataset.a === 'down' && wrap.nextElementSibling) wrap.parentNode.insertBefore(wrap.nextElementSibling, wrap);
         if (e.target.dataset.a === 'del') { p.del = !p.del; wrap.classList.toggle('deleted', p.del); e.target.textContent = p.del ? 'Wapas laayein' : 'Delete'; }
         if (e.target.dataset.a === 'rot') { p.rot = (p.rot + 90) % 360; say(`Page ${n}: save karne par ${p.rot}° ghumega.`); }
       };
@@ -120,8 +124,17 @@ function editorPage(tool) {
         }
         for (let i = pages.length - 1; i >= 0; i--) if (pages[i].del) doc.removePage(i);
         if (!doc.getPageCount()) throw new Error('Saare page delete nahi kar sakte.');
-        await savePdf(doc, base(file) + '-edited.pdf');
-        say('Ho gaya! Download shuru ho gaya hai.');
+        /* screen wale serial ke hisab se page */
+        const order = [...ed.querySelectorAll('.page')].map(w => pages.indexOf(w.pageData)).filter(i => !pages[i].del);
+        const keep = pages.map((p, i) => i).filter(i => !pages[i].del);
+        let out = doc;
+        if (order.join() !== keep.join()) {
+          out = await PDFDocument.create();
+          (await out.copyPages(doc, order.map(i => keep.indexOf(i)))).forEach(p => out.addPage(p));
+        }
+        await savePdf(out, base(file) + '-edited.pdf');
+        ed.innerHTML = ''; $('#zone').hidden = false;
+        say('Ho gaya! Download shuru ho gaya hai.\n' + DELETED);
       } catch (e) { console.error(e); say('Error: ' + e.message, true); }
     };
   }

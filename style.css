@@ -18,7 +18,7 @@ header .logo{color:#14245c}
 .all:hover{background:#ffffff22}
 main{flex:1;width:calc(100% - 24px);margin:18px auto;padding:30px 22px;border-radius:24px;text-align:center}
 h1{margin:0 0 8px}.sub{opacity:.85;margin:0 0 26px}
-.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:820px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:max(620px,calc(250vh - 1030px));margin:0 auto}
 @media(max-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}main{padding:22px 10px}}
 /* tool pages stay narrow enough to read on wide screens */
 main>:not(.grid){max-width:1000px;margin-left:auto;margin-right:auto}
@@ -52,3 +52,24 @@ input::placeholder{color:#667}
 .page canvas{width:100%;display:block;background:#fff;box-shadow:0 4px 18px #0005}
 .page.deleted canvas{opacity:.2}
 footer{width:calc(100% - 24px);margin:0 auto 16px;border-radius:16px;text-align:center;font-size:13px;padding:14px}
+/* full screen layout */
+header{width:calc(100% - 16px);margin-top:8px;padding:8px 14px}
+.logo{padding:4px 10px}.logo img{width:150px}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button.all{background:none;color:#fff;font:inherit;cursor:pointer}
+main{width:calc(100% - 16px);margin:8px auto;padding:18px}
+footer{width:calc(100% - 16px);margin-bottom:8px;padding:8px}
+.sub{margin-bottom:16px}
+/* preview */
+.hint{font-size:13px;opacity:.85;margin:6px 0}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px auto}
+.thumb{position:relative;width:132px;padding:8px;border-radius:12px;background:#ffffff1f;border:1px solid #ffffff55;cursor:grab}
+.thumb.moving,.page.moving{opacity:.4}
+.thumb .pic{height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;color:#333;border-radius:6px;font-size:11px}
+.thumb canvas{max-width:100%;max-height:100%;pointer-events:none}
+.thumb table{border-collapse:collapse;font-size:9px;align-self:flex-start;width:100%}.thumb td{border:1px solid #bbb;padding:2px;max-width:40px;overflow:hidden;white-space:nowrap}
+.thumb small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:4px 0}
+.thumb b{position:absolute;top:2px;left:2px;min-width:22px;padding:2px 6px;border-radius:20px;background:#b53cf5;font-size:12px}
+.thumb button{border:1px solid #ffffff55;background:#ffffff26;color:#fff;border-radius:6px;cursor:pointer;padding:2px 10px;margin:0 2px}
+.thumb .del{position:absolute;top:2px;right:0;background:#c81e4a;padding:1px 7px}
+.pagebar{cursor:grab}
