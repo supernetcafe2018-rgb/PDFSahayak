@@ -8,7 +8,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
  radial-gradient(circle at 15% 90%,#ff9a44 0,transparent 32%),
  #1b1446}
 .glass,.card,.drop,.files li,.opts:not(:empty),.toolbar{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 8px 32px rgba(10,5,45,.25)}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;width:min(1040px,94%);margin:16px auto 0;padding:12px 20px;border-radius:20px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;width:calc(100% - 24px);margin:16px auto 0;padding:12px 20px;border-radius:20px}
 header a{color:#fff;text-decoration:none}
 .logo{display:flex;flex-direction:column;align-items:center;background:#fff;border-radius:14px;padding:8px 14px}
 .logo img{display:block;width:200px;max-width:100%;height:auto}
@@ -16,10 +16,14 @@ header .logo{color:#14245c}
 .logo small{font-size:12px;font-weight:600;letter-spacing:.5px}
 .all{border:1px solid #ffffff55;border-radius:12px;padding:9px 16px;white-space:nowrap}
 .all:hover{background:#ffffff22}
-main{flex:1;width:min(1040px,94%);margin:18px auto;padding:30px 22px;border-radius:24px;text-align:center}
+main{flex:1;width:calc(100% - 24px);margin:18px auto;padding:30px 22px;border-radius:24px;text-align:center}
 h1{margin:0 0 8px}.sub{opacity:.85;margin:0 0 26px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;text-align:left}
-.card{border-radius:18px;padding:22px;color:#fff;text-decoration:none;transition:transform .15s,background .15s}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;text-align:left}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}main{padding:22px 10px}}
+/* tool pages stay narrow enough to read on wide screens */
+main>:not(.grid){max-width:1000px;margin-left:auto;margin-right:auto}
+.card{border-radius:18px;padding:18px 14px;overflow-wrap:break-word;color:#fff;text-decoration:none;transition:transform .15s,background .15s}
 .card:hover{background:rgba(255,255,255,.22);transform:translateY(-4px)}
 .card i{display:inline-block;font-style:normal;font-weight:700;font-size:13px;border-radius:10px;padding:10px 12px;border:1px solid #ffffff66}
 .card h3{margin:14px 0 6px}.card p{margin:0;opacity:.82;font-size:14px}
@@ -47,4 +51,4 @@ input::placeholder{color:#667}
 .pagebar button{margin-left:6px}
 .page canvas{width:100%;display:block;background:#fff;box-shadow:0 4px 18px #0005}
 .page.deleted canvas{opacity:.2}
-footer{width:min(1040px,94%);margin:0 auto 16px;border-radius:16px;text-align:center;font-size:13px;padding:14px}
+footer{width:calc(100% - 24px);margin:0 auto 16px;border-radius:16px;text-align:center;font-size:13px;padding:14px}
