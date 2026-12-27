@@ -10,10 +10,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
 .glass,.card,.drop,.files li,.opts:not(:empty),.toolbar{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 8px 32px rgba(10,5,45,.25)}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;width:min(1040px,94%);margin:16px auto 0;padding:12px 20px;border-radius:20px}
 header a{color:#fff;text-decoration:none}
-.logo{display:flex;align-items:center;gap:12px}
-.logo img{display:block}
-.logo strong{display:block;font-size:23px;font-weight:500}.logo strong b{color:#ffb199}
-.logo small{display:block;font-size:13px;opacity:.85;letter-spacing:.5px}
+.logo{display:flex;flex-direction:column;align-items:center;background:#fff;border-radius:14px;padding:8px 14px}
+.logo img{display:block;width:230px;max-width:100%;height:auto}
+header .logo{color:#14245c}
+.logo small{font-size:12px;font-weight:600;letter-spacing:.5px}
 .all{border:1px solid #ffffff55;border-radius:12px;padding:9px 16px;white-space:nowrap}
 .all:hover{background:#ffffff22}
 main{flex:1;width:min(1040px,94%);margin:18px auto;padding:30px 22px;border-radius:24px;text-align:center}
