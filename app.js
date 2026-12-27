@@ -247,6 +247,52 @@ async function mergeJpg(files, o) {
   download(await toBlob(c, 'image/jpeg', 0.92), 'merged.jpg');
 }
 
+/* Har image ko alag JPG banata hai jo di gayi size ke andar ho: pehle quality ghatata hai, zaroorat ho tabhi pixel */
+async function fitJpg(img, target) {
+  let scale = Math.min(1, 8000 / Math.max(img.naturalWidth, img.naturalHeight));
+  for (;;) {
+    const c = imageCanvas(img, scale);
+    let lo = 0.5, hi = 0.95, best = null;
+    let blob = await toBlob(c, 'image/jpeg', hi);
+    if (blob.size <= target) return { blob, c };
+    blob = await toBlob(c, 'image/jpeg', lo);
+    if (blob.size <= target) {
+      best = blob;
+      for (let i = 0; i < 7; i++) {
+        const q = (lo + hi) / 2;
+        blob = await toBlob(c, 'image/jpeg', q);
+        if (blob.size <= target) { best = blob; lo = q; } else hi = q;
+      }
+      return { blob: best, c };
+    }
+    if (Math.max(c.width, c.height) <= 50) throw new Error('Is size mein image nahi aa sakti. Size badhaiye.');
+    scale *= Math.max(0.5, Math.min(0.9, Math.sqrt(target / blob.size)));
+  }
+}
+async function resizeJpg(files, o, say) {
+  const target = +o.kb * 1000; // 1 KB = 1000 bytes, taaki har form ki limit ke andar rahe
+  if (!(target >= 5000)) throw new Error('Target size kam se kam 5 KB rakhiye.');
+  const zip = new JSZip(), used = new Set(), notes = [];
+  let single;
+  for (const [i, f] of files.entries()) {
+    say(`Image ${i + 1}/${files.length}...`);
+    let blob = f, dims = '';
+    if (!(f.type === 'image/jpeg' && f.size <= target)) {
+      const r = await fitJpg(await loadImage(f), target);
+      blob = r.blob; dims = `, ${r.c.width}x${r.c.height} px`;
+    }
+    let name = base(f) + '-resized.jpg';
+    for (let n = 2; used.has(name); n++) name = `${base(f)}-resized-${n}.jpg`;
+    used.add(name);
+    zip.file(name, blob);
+    single = { blob, name };
+    notes.push(`${f.name}: ${kb(f.size)} → ${kb(blob.size)}${dims}`);
+  }
+  if (files.length === 1) download(single.blob, single.name);
+  else download(await zip.generateAsync({ type: 'blob' }), 'resized-jpg.zip');
+  return notes.join('\n');
+}
+
 /* ---------- UI ---------- */
 const IMG = 'image/jpeg,image/png,image/webp';
 const select = (name, label, opts) => `<label>${label} <select name="${name}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
@@ -257,6 +303,8 @@ const TOOLS = {
     opts: select('dpi', 'Quality', [['150', 'Normal (150 DPI)'], ['96', 'Chhoti (96 DPI)'], ['300', 'High (300 DPI)']]) },
   'pdf-resize': { title: 'PDF Resize with Size', desc: 'PDF/JPG ko 100KB, 200KB ke andar laiye', color: '#7a4fd6', accept: '.pdf,' + IMG, multi: true, run: resizePdf,
     opts: '<label>Maximum size (KB) <input name="kb" type="number" value="200" min="20"></label>' },
+  'jpg-resize': { title: 'JPG File Resizer', desc: 'Photo ko 20KB, 50KB, 89KB ke andar laiye', color: '#c2410c', accept: IMG, multi: true, run: resizeJpg,
+    opts: '<label>Maximum size (KB) <input name="kb" type="number" value="89" min="5" list="kbs"></label><datalist id="kbs"><option value="20"><option value="50"><option value="89"><option value="100"><option value="200"><option value="500"></datalist>' },
   'merge-pdf': { title: 'Merge PDF', desc: 'Kai PDF ko ek banaiye', color: '#d9366b', accept: '.pdf', multi: true, run: mergePdf },
   'split-pdf': { title: 'Split PDF', desc: 'PDF ke page alag kijiye', color: '#e8692c', accept: '.pdf', run: splitPdf,
     opts: '<label>Page range <input name="range" placeholder="1-3,5 (khali = har page)"></label>' },
@@ -330,7 +378,7 @@ function route() {
   if (id === 'pdf-editor') return editorPage(tool);
   if (tool) return toolPage(tool);
   app.innerHTML = '<h1>Free PDF aur Image Tools</h1><p class="sub">Bina signup, sab kuch aapke browser mein</p><div class="grid">' +
-    Object.entries(TOOLS).map(([k, t]) => `<a class="card" href="#${k}"><i style="background:${t.color}">${k === 'merge-jpg' ? 'JPG' : 'PDF'}</i><h3>${t.title}</h3><p>${t.desc}</p></a>`).join('') + '</div>';
+    Object.entries(TOOLS).map(([k, t]) => `<a class="card" href="#${k}"><i style="background:${t.color}">${k === 'merge-jpg' || k === 'jpg-resize' ? 'JPG' : 'PDF'}</i><h3>${t.title}</h3><p>${t.desc}</p></a>`).join('') + '</div>';
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('DOMContentLoaded', route);
