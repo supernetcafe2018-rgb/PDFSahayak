@@ -372,13 +372,23 @@ function toolPage(tool) {
   };
 }
 
+/* Kaunsa tool kitni baar khula: isi device par yaad rehta hai */
+function getUses() {
+  try { return JSON.parse(localStorage.getItem('toolUses')) || {}; } catch (e) { return {}; }
+}
+function addUse(id) {
+  try { const u = getUses(); u[id] = (u[id] || 0) + 1; localStorage.setItem('toolUses', JSON.stringify(u)); } catch (e) {}
+}
+
 function route() {
   const id = location.hash.slice(1), tool = TOOLS[id];
   window.scrollTo(0, 0);
+  if (tool) addUse(id);
   if (id === 'pdf-editor') return editorPage(tool);
   if (tool) return toolPage(tool);
+  const uses = getUses();
   app.innerHTML = '<h1>Free PDF aur Image Tools</h1><p class="sub">Bina signup, sab kuch aapke browser mein</p><div class="grid">' +
-    Object.entries(TOOLS).map(([k, t]) => `<a class="card" href="#${k}"><img src="icons/${k}.webp" width="600" height="600" alt="${t.title}"><p>${t.desc}</p></a>`).join('') + '</div>';
+    Object.entries(TOOLS).sort(([a], [b]) => (uses[b] || 0) - (uses[a] || 0)).map(([k, t]) => `<a class="card" href="#${k}"><img src="icons/${k}.webp" width="600" height="600" alt="${t.title}"><p>${t.desc}</p></a>`).join('') + '</div>';
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('DOMContentLoaded', route);
