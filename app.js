@@ -395,27 +395,12 @@ async function buildPdf(files, items) {
 function toolPage(tool) {
   const id = Object.keys(TOOLS).find(k => TOOLS[k] === tool);
   let files = [], items = [], all = [], busy = false, loading = 0, queue = Promise.resolve();
-  app.innerHTML = `<h1>${tool.title}</h1><p class="sub">${tool.desc}</p><div id="zone"></div><ul class="files"></ul><p class="hint" hidden>Serial badalne ke liye preview ko mouse se drag karein (mobile par &lsaquo; &rsaquo; dabayein)</p><div class="thumbs"></div><form class="opts">${tool.opts || ''}</form><button class="btn" id="go" disabled>${tool.title} &darr;</button><div class="msg" role="status"></div>`;
-  const list = $('.files'), grid = $('.thumbs'), hint = $('.hint'), go = $('#go'), msg = $('.msg'), form = $('.opts');
+  app.innerHTML = `<h1>${tool.title}</h1><p class="sub">${tool.desc}</p><div id="zone"></div><p class="hint" hidden>Serial badalne ke liye preview ko mouse se drag karein (mobile par &lsaquo; &rsaquo; dabayein)</p><div class="thumbs"></div><form class="opts">${tool.opts || ''}</form><button class="btn" id="go" disabled>${tool.title} &darr;</button><div class="msg" role="status"></div>`;
+  const grid = $('.thumbs'), hint = $('.hint'), go = $('#go'), msg = $('.msg'), form = $('.opts');
   const say = (t, err) => { msg.textContent = t; msg.className = 'msg' + (err ? ' err' : ''); };
   const ready = () => { go.disabled = busy || loading > 0 || !items.length; hint.hidden = items.length < 2; };
   const number = () => [...grid.children].forEach((el, i) => $('b', el).textContent = i + 1);
   const reorder = () => { items = [...grid.children].map(el => el.item); number(); ready(); };
-  const drawFiles = () => {
-    list.innerHTML = '';
-    files.forEach(f => {
-      const li = document.createElement('li');
-      li.innerHTML = `<span></span><small>${kb(f.size)}</small><button type="button" title="Hatayein">&times;</button>`;
-      $('span', li).textContent = f.name;
-      $('button', li).onclick = () => {
-        if (busy) return;
-        files = files.filter(x => x !== f); all = all.filter(x => x.f !== f);
-        [...grid.children].forEach(el => el.item.f === f && el.remove());
-        drawFiles(); reorder();
-      };
-      list.appendChild(li);
-    });
-  };
   const addItem = (f, n, label, pic) => {
     if (!files.includes(f)) return false;
     const item = { f, n }, el = document.createElement('div');
@@ -425,7 +410,12 @@ function toolPage(tool) {
     $('small', el).textContent = label;
     el.onclick = e => {
       if (busy) return;
-      if (e.target.className === 'del') { el.remove(); return reorder(); }
+      if (e.target.className === 'del') {
+        el.remove();
+        /* file ka aakhri preview hata to file bhi hata do */
+        if (!loading && ![...grid.children].some(x => x.item.f === f)) { files = files.filter(x => x !== f); all = all.filter(x => x.f !== f); }
+        return reorder();
+      }
       const d = e.target.dataset.d, other = d === '-1' ? el.previousSibling : el.nextSibling;
       if (d && other) { grid.insertBefore(el, d === '-1' ? other : other.nextSibling); reorder(); }
     };
@@ -442,13 +432,13 @@ function toolPage(tool) {
       loading--; ready();
     });
   };
-  const clear = () => { files = []; items = []; all = []; grid.innerHTML = ''; drawFiles(); ready(); };
+  const clear = () => { files = []; items = []; all = []; grid.innerHTML = ''; ready(); };
   $('#zone').appendChild(dropzone(tool, (got, total) => {
     if (busy || !total) return;
     say(got.length < total ? 'Kuch files is tool mein nahi chalti, unhe chhod diya gaya.' : '', got.length < total);
     if (!got.length) return;
     if (!tool.multi) { clear(); got = [got[0]]; }
-    files = files.concat(got); drawFiles(); got.forEach(load);
+    files = files.concat(got); got.forEach(load);
   }));
   form.onsubmit = e => e.preventDefault();
   go.onclick = async () => {
