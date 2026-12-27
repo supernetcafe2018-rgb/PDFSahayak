@@ -1,5 +1,7 @@
 # PDF Sahayak
 
+Design by Dhiru
+
 9 free PDF aur image tools. Sab kuch browser mein chalta hai, koi server nahi chahiye.
 
 JPG to PDF, PDF to JPG, PDF Resize with Size, Merge PDF, Split PDF, Word to PDF, Excel to PDF, JPG Merge, PDF Editor
