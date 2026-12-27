@@ -378,7 +378,7 @@ function route() {
   if (id === 'pdf-editor') return editorPage(tool);
   if (tool) return toolPage(tool);
   app.innerHTML = '<h1>Free PDF aur Image Tools</h1><p class="sub">Bina signup, sab kuch aapke browser mein</p><div class="grid">' +
-    Object.entries(TOOLS).map(([k, t]) => `<a class="card" href="#${k}"><i style="background:${t.color}">${k === 'merge-jpg' || k === 'jpg-resize' ? 'JPG' : 'PDF'}</i><h3>${t.title}</h3><p>${t.desc}</p></a>`).join('') + '</div>';
+    Object.entries(TOOLS).map(([k, t]) => `<a class="card" href="#${k}"><img src="icons/${k}.webp" width="600" height="600" alt="${t.title}"><p>${t.desc}</p></a>`).join('') + '</div>';
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('DOMContentLoaded', route);

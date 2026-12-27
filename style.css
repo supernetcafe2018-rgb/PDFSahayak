@@ -23,10 +23,10 @@ h1{margin:0 0 8px}.sub{opacity:.85;margin:0 0 26px}
 @media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}main{padding:22px 10px}}
 /* tool pages stay narrow enough to read on wide screens */
 main>:not(.grid){max-width:1000px;margin-left:auto;margin-right:auto}
-.card{border-radius:18px;padding:18px 14px;overflow-wrap:break-word;color:#fff;text-decoration:none;transition:transform .15s,background .15s}
-.card:hover{background:rgba(255,255,255,.22);transform:translateY(-4px)}
-.card i{display:inline-block;font-style:normal;font-weight:700;font-size:13px;border-radius:10px;padding:10px 12px;border:1px solid #ffffff66}
-.card h3{margin:14px 0 6px}.card p{margin:0;opacity:.82;font-size:14px}
+.card{border-radius:18px;overflow:hidden;color:#fff;text-decoration:none;text-align:center;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(5,2,30,.55)}
+.card img{display:block;width:100%;height:auto;aspect-ratio:1}
+.card p{margin:0;padding:10px 8px;opacity:.9;font-size:14px}
 .drop{border:2px dashed #ffffff88;border-radius:18px;padding:36px 16px;cursor:pointer}
 .drop.over{background:rgba(255,255,255,.26)}
 .btn{background:linear-gradient(135deg,#ff6a5b,#b53cf5);color:#fff;border:1px solid #ffffff55;border-radius:12px;padding:13px 28px;font-size:16px;cursor:pointer;margin:6px}
